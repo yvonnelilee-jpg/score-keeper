@@ -3,24 +3,393 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Score Keeper</title>
+    <title>CozyBoard</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <h1>Score Keeper</h1>
-    <section>
-      <h2>Team A</h2>
-      <p>Score: <span id="team-a-score">0</span></p>
-      <button type="button" id="team-a-increment">+1</button>
-      <button type="button" id="team-a-decrement">-1</button>
-    </section>
+    <header>
+      <h1>CozyBoard</h1>
+      <p>Lightweight score keeping for board game nights.</p>
+    </header>
 
-    <section>
-      <h2>Team B</h2>
-      <p>Score: <span id="team-b-score">0</span></p>
-      <button type="button" id="team-b-increment">+1</button>
-      <button type="button" id="team-b-decrement">-1</button>
-    </section>
+    <main>
+      <section id="setup-step" class="setup-step" aria-labelledby="setup-heading">
+        <h2 id="setup-heading">Game setup</h2>
+        <p class="setup-intro">Name your session and choose how many people are playing (1–6).</p>
+        <label for="session-name">Session name</label>
+        <input
+          type="text"
+          id="session-name"
+          name="session-name"
+          autocomplete="off"
+          placeholder="Name this game night"
+          required
+        />
+        <label for="player-count">Number of players</label>
+        <input
+          type="number"
+          id="player-count"
+          name="player-count"
+          min="1"
+          max="6"
+          step="1"
+          value="2"
+          inputmode="numeric"
+        />
+        <p id="setup-error" class="setup-error" role="alert" hidden></p>
+        <button type="button" id="setup-next" class="btn-primary">Next</button>
+      </section>
+
+      <section id="game-step" class="game-step" hidden aria-labelledby="game-session-heading">
+        <h2 id="game-session-heading" class="game-session-title"></h2>
+        <p id="game-players-summary" class="game-players-summary"></p>
+
+        <div class="players" role="list">
+          <!-- Player cards: 1–6; visibility controlled by script -->
+          <article
+            class="player-card"
+            id="player-card-1"
+            role="listitem"
+            data-player-index="0"
+            hidden
+          >
+            <div class="player-card__header">
+              <span class="player-card__sr-label" id="player-1-title">Player 1</span>
+              <button
+                type="button"
+                class="player-card__edit"
+                id="player-1-edit"
+                aria-label="Edit Player 1 name and avatar"
+                hidden
+              >
+                Edit
+              </button>
+            </div>
+            <div class="player-card__identity-form" id="player-1-identity-form">
+              <label for="player-1-avatar">Avatar</label>
+              <select id="player-1-avatar" name="player-1-avatar">
+                <option value="dice">🎲</option>
+                <option value="pawn">♟</option>
+                <option value="star">⭐</option>
+                <option value="heart">❤</option>
+                <option value="leaf">🍃</option>
+                <option value="moon">🌙</option>
+              </select>
+              <label for="player-1-name">Name</label>
+              <input
+                type="text"
+                id="player-1-name"
+                name="player-1-name"
+                autocomplete="name"
+                placeholder="Player name"
+              />
+              <button type="button" class="btn-primary player-card__save-identity" id="player-1-save-identity">
+                Save
+              </button>
+            </div>
+            <div class="player-card__identity-view" id="player-1-identity-view" hidden>
+              <div class="player-card__avatar-circle" id="player-1-avatar-display" aria-hidden="true"></div>
+              <p class="player-card__name-readonly" id="player-1-name-display"></p>
+            </div>
+            <div class="player-card__score-block" id="player-1-score-block" hidden>
+              <div class="player-card__score-center">
+                <span id="player-1-score" aria-live="polite">0</span>
+              </div>
+              <div class="player-card__score-buttons">
+                <button type="button" class="player-score-btn player-score-btn--down" id="player-1-decrement">
+                  −1
+                </button>
+                <button type="button" class="player-score-btn player-score-btn--up" id="player-1-increment">
+                  +1
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="player-card" id="player-card-2" role="listitem" data-player-index="1" hidden>
+            <div class="player-card__header">
+              <span class="player-card__sr-label" id="player-2-title">Player 2</span>
+              <button
+                type="button"
+                class="player-card__edit"
+                id="player-2-edit"
+                aria-label="Edit Player 2 name and avatar"
+                hidden
+              >
+                Edit
+              </button>
+            </div>
+            <div class="player-card__identity-form" id="player-2-identity-form">
+              <label for="player-2-avatar">Avatar</label>
+              <select id="player-2-avatar" name="player-2-avatar">
+                <option value="dice">🎲</option>
+                <option value="pawn">♟</option>
+                <option value="star">⭐</option>
+                <option value="heart">❤</option>
+                <option value="leaf">🍃</option>
+                <option value="moon">🌙</option>
+              </select>
+              <label for="player-2-name">Name</label>
+              <input
+                type="text"
+                id="player-2-name"
+                name="player-2-name"
+                autocomplete="name"
+                placeholder="Player name"
+              />
+              <button type="button" class="btn-primary player-card__save-identity" id="player-2-save-identity">
+                Save
+              </button>
+            </div>
+            <div class="player-card__identity-view" id="player-2-identity-view" hidden>
+              <div class="player-card__avatar-circle" id="player-2-avatar-display"></div>
+              <p class="player-card__name-readonly" id="player-2-name-display"></p>
+            </div>
+            <div class="player-card__score-block" id="player-2-score-block" hidden>
+              <div class="player-card__score-center">
+                <span id="player-2-score" aria-live="polite">0</span>
+              </div>
+              <div class="player-card__score-buttons">
+                <button type="button" class="player-score-btn player-score-btn--down" id="player-2-decrement">
+                  −1
+                </button>
+                <button type="button" class="player-score-btn player-score-btn--up" id="player-2-increment">
+                  +1
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="player-card" id="player-card-3" role="listitem" data-player-index="2" hidden>
+            <div class="player-card__header">
+              <span class="player-card__sr-label" id="player-3-title">Player 3</span>
+              <button
+                type="button"
+                class="player-card__edit"
+                id="player-3-edit"
+                aria-label="Edit Player 3 name and avatar"
+                hidden
+              >
+                Edit
+              </button>
+            </div>
+            <div class="player-card__identity-form" id="player-3-identity-form">
+              <label for="player-3-avatar">Avatar</label>
+              <select id="player-3-avatar" name="player-3-avatar">
+                <option value="dice">🎲</option>
+                <option value="pawn">♟</option>
+                <option value="star">⭐</option>
+                <option value="heart">❤</option>
+                <option value="leaf">🍃</option>
+                <option value="moon">🌙</option>
+              </select>
+              <label for="player-3-name">Name</label>
+              <input
+                type="text"
+                id="player-3-name"
+                name="player-3-name"
+                autocomplete="name"
+                placeholder="Player name"
+              />
+              <button type="button" class="btn-primary player-card__save-identity" id="player-3-save-identity">
+                Save
+              </button>
+            </div>
+            <div class="player-card__identity-view" id="player-3-identity-view" hidden>
+              <div class="player-card__avatar-circle" id="player-3-avatar-display"></div>
+              <p class="player-card__name-readonly" id="player-3-name-display"></p>
+            </div>
+            <div class="player-card__score-block" id="player-3-score-block" hidden>
+              <div class="player-card__score-center">
+                <span id="player-3-score" aria-live="polite">0</span>
+              </div>
+              <div class="player-card__score-buttons">
+                <button type="button" class="player-score-btn player-score-btn--down" id="player-3-decrement">
+                  −1
+                </button>
+                <button type="button" class="player-score-btn player-score-btn--up" id="player-3-increment">
+                  +1
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="player-card" id="player-card-4" role="listitem" data-player-index="3" hidden>
+            <div class="player-card__header">
+              <span class="player-card__sr-label" id="player-4-title">Player 4</span>
+              <button
+                type="button"
+                class="player-card__edit"
+                id="player-4-edit"
+                aria-label="Edit Player 4 name and avatar"
+                hidden
+              >
+                Edit
+              </button>
+            </div>
+            <div class="player-card__identity-form" id="player-4-identity-form">
+              <label for="player-4-avatar">Avatar</label>
+              <select id="player-4-avatar" name="player-4-avatar">
+                <option value="dice">🎲</option>
+                <option value="pawn">♟</option>
+                <option value="star">⭐</option>
+                <option value="heart">❤</option>
+                <option value="leaf">🍃</option>
+                <option value="moon">🌙</option>
+              </select>
+              <label for="player-4-name">Name</label>
+              <input
+                type="text"
+                id="player-4-name"
+                name="player-4-name"
+                autocomplete="name"
+                placeholder="Player name"
+              />
+              <button type="button" class="btn-primary player-card__save-identity" id="player-4-save-identity">
+                Save
+              </button>
+            </div>
+            <div class="player-card__identity-view" id="player-4-identity-view" hidden>
+              <div class="player-card__avatar-circle" id="player-4-avatar-display"></div>
+              <p class="player-card__name-readonly" id="player-4-name-display"></p>
+            </div>
+            <div class="player-card__score-block" id="player-4-score-block" hidden>
+              <div class="player-card__score-center">
+                <span id="player-4-score" aria-live="polite">0</span>
+              </div>
+              <div class="player-card__score-buttons">
+                <button type="button" class="player-score-btn player-score-btn--down" id="player-4-decrement">
+                  −1
+                </button>
+                <button type="button" class="player-score-btn player-score-btn--up" id="player-4-increment">
+                  +1
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="player-card" id="player-card-5" role="listitem" data-player-index="4" hidden>
+            <div class="player-card__header">
+              <span class="player-card__sr-label" id="player-5-title">Player 5</span>
+              <button
+                type="button"
+                class="player-card__edit"
+                id="player-5-edit"
+                aria-label="Edit Player 5 name and avatar"
+                hidden
+              >
+                Edit
+              </button>
+            </div>
+            <div class="player-card__identity-form" id="player-5-identity-form">
+              <label for="player-5-avatar">Avatar</label>
+              <select id="player-5-avatar" name="player-5-avatar">
+                <option value="dice">🎲</option>
+                <option value="pawn">♟</option>
+                <option value="star">⭐</option>
+                <option value="heart">❤</option>
+                <option value="leaf">🍃</option>
+                <option value="moon">🌙</option>
+              </select>
+              <label for="player-5-name">Name</label>
+              <input
+                type="text"
+                id="player-5-name"
+                name="player-5-name"
+                autocomplete="name"
+                placeholder="Player name"
+              />
+              <button type="button" class="btn-primary player-card__save-identity" id="player-5-save-identity">
+                Save
+              </button>
+            </div>
+            <div class="player-card__identity-view" id="player-5-identity-view" hidden>
+              <div class="player-card__avatar-circle" id="player-5-avatar-display"></div>
+              <p class="player-card__name-readonly" id="player-5-name-display"></p>
+            </div>
+            <div class="player-card__score-block" id="player-5-score-block" hidden>
+              <div class="player-card__score-center">
+                <span id="player-5-score" aria-live="polite">0</span>
+              </div>
+              <div class="player-card__score-buttons">
+                <button type="button" class="player-score-btn player-score-btn--down" id="player-5-decrement">
+                  −1
+                </button>
+                <button type="button" class="player-score-btn player-score-btn--up" id="player-5-increment">
+                  +1
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <article class="player-card" id="player-card-6" role="listitem" data-player-index="5" hidden>
+            <div class="player-card__header">
+              <span class="player-card__sr-label" id="player-6-title">Player 6</span>
+              <button
+                type="button"
+                class="player-card__edit"
+                id="player-6-edit"
+                aria-label="Edit Player 6 name and avatar"
+                hidden
+              >
+                Edit
+              </button>
+            </div>
+            <div class="player-card__identity-form" id="player-6-identity-form">
+              <label for="player-6-avatar">Avatar</label>
+              <select id="player-6-avatar" name="player-6-avatar">
+                <option value="dice">🎲</option>
+                <option value="pawn">♟</option>
+                <option value="star">⭐</option>
+                <option value="heart">❤</option>
+                <option value="leaf">🍃</option>
+                <option value="moon">🌙</option>
+              </select>
+              <label for="player-6-name">Name</label>
+              <input
+                type="text"
+                id="player-6-name"
+                name="player-6-name"
+                autocomplete="name"
+                placeholder="Player name"
+              />
+              <button type="button" class="btn-primary player-card__save-identity" id="player-6-save-identity">
+                Save
+              </button>
+            </div>
+            <div class="player-card__identity-view" id="player-6-identity-view" hidden>
+              <div class="player-card__avatar-circle" id="player-6-avatar-display"></div>
+              <p class="player-card__name-readonly" id="player-6-name-display"></p>
+            </div>
+            <div class="player-card__score-block" id="player-6-score-block" hidden>
+              <div class="player-card__score-center">
+                <span id="player-6-score" aria-live="polite">0</span>
+              </div>
+              <div class="player-card__score-buttons">
+                <button type="button" class="player-score-btn player-score-btn--down" id="player-6-decrement">
+                  −1
+                </button>
+                <button type="button" class="player-score-btn player-score-btn--up" id="player-6-increment">
+                  +1
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <section class="submit-section card-section" aria-labelledby="submit-heading">
+          <h2 id="submit-heading">Submit scores</h2>
+          <button type="button" id="submit-scores" class="btn-primary" disabled>Submit</button>
+        </section>
+
+        <section class="card-section" aria-labelledby="rankings-heading" id="rankings-section">
+          <h2 id="rankings-heading">Rankings</h2>
+          <p id="rankings-description">After you submit, players are listed from highest to lowest score.</p>
+          <ol id="rankings-list" aria-describedby="rankings-description"></ol>
+        </section>
+      </section>
+    </main>
+
     <script src="script.js"></script>
   </body>
 </html>
