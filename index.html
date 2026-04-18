@@ -4,15 +4,101 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CozyBoard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Lora:ital,wght@0,400;0,600;1,400&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <button
+      type="button"
+      id="music-player-toggle"
+      class="record-player-fab"
+      aria-label="Open music player"
+      aria-expanded="false"
+      aria-controls="music-player-panel"
+    >
+      <span class="record-player-fab__vinyl" id="record-player-fab-vinyl" aria-hidden="true">
+        <span class="record-player-fab__groove"></span>
+        <span class="record-player-fab__label-dot"></span>
+      </span>
+    </button>
+    <div id="music-player-backdrop" class="control-panel-backdrop" aria-hidden="true"></div>
+    <aside
+      id="music-player-panel"
+      class="control-panel music-player-panel"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="music-player-panel-title"
+      aria-hidden="true"
+    >
+      <div class="control-panel__header">
+        <h2 id="music-player-panel-title" class="control-panel__title">Music &amp; room</h2>
+        <button type="button" id="music-player-close" class="control-panel__close" aria-label="Close panel">
+          ×
+        </button>
+      </div>
+      <div class="control-panel__body">
+        <div class="music-player-record-block">
+          <div class="music-player-record" aria-hidden="true">
+            <div class="music-player-record__vinyl" id="music-vinyl-visual">
+              <span class="music-player-record__groove"></span>
+              <span class="music-player-record__center"></span>
+            </div>
+          </div>
+          <p class="music-player-track-name" id="music-track-name" aria-live="polite">—</p>
+          <audio id="bg-music" preload="metadata"></audio>
+          <div class="music-player-transport">
+            <button type="button" id="music-play-pause" class="music-player-transport__btn music-player-transport__btn--main btn-primary">
+              Play
+            </button>
+          </div>
+          <div class="control-panel__field music-player-volume">
+            <label for="music-volume" class="control-panel__label">Volume</label>
+            <div class="control-panel__range-row">
+              <input
+                type="range"
+                id="music-volume"
+                min="0"
+                max="1"
+                step="0.05"
+                value="0.35"
+                aria-label="Music volume"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="control-panel__field control-panel__field--display">
+          <h3 id="room-glass-heading" class="control-panel__subhead">Room glass</h3>
+          <div class="control-panel__range-row">
+            <input
+              type="range"
+              id="card-bg-visibility"
+              min="0"
+              max="100"
+              value="80"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-labelledby="room-glass-heading"
+            />
+            <span id="card-bg-visibility-value" class="control-panel__range-value" aria-live="polite">80</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
     <header>
       <h1>CozyBoard</h1>
       <p>Lightweight score keeping for board game nights.</p>
     </header>
 
-    <main>
+    <main id="main-content">
       <section id="setup-step" class="setup-step" aria-labelledby="setup-heading">
         <h2 id="setup-heading">Game setup</h2>
         <p class="setup-intro">Name your session and choose how many people are playing (1–6).</p>
@@ -41,10 +127,41 @@
       </section>
 
       <section id="game-step" class="game-step" hidden aria-labelledby="game-session-heading">
-        <h2 id="game-session-heading" class="game-session-title"></h2>
-        <p id="game-players-summary" class="game-players-summary"></p>
+        <div class="game-step__intro">
+          <button
+            type="button"
+            id="back-to-setup"
+            class="player-card__edit player-card__edit--toolbar"
+            aria-label="Return to game setup: change session name and number of players"
+          >
+            ← Game setup
+          </button>
+          <div class="game-step__titles">
+            <h2 id="game-session-heading" class="game-session-title"></h2>
+            <p id="game-players-summary" class="game-players-summary"></p>
+          </div>
+        </div>
 
-        <div class="players" role="list">
+        <section
+          class="card-section game-step__rankings"
+          aria-labelledby="rankings-heading"
+          id="rankings-section"
+          hidden
+          aria-hidden="true"
+        >
+          <h2 id="rankings-heading">Rankings</h2>
+          <ol id="rankings-list"></ol>
+          <button
+            type="button"
+            id="rankings-reset-scores"
+            class="btn-secondary rankings-reset"
+            aria-label="Reset all player scores and close rankings"
+          >
+            Reset scores
+          </button>
+        </section>
+
+        <div class="players" role="list" aria-label="Players">
           <!-- Player cards: 1–6; visibility controlled by script -->
           <article
             class="player-card"
@@ -68,12 +185,12 @@
             <div class="player-card__identity-form" id="player-1-identity-form">
               <label for="player-1-avatar">Avatar</label>
               <select id="player-1-avatar" name="player-1-avatar">
-                <option value="dice">🎲</option>
-                <option value="pawn">♟</option>
-                <option value="star">⭐</option>
-                <option value="heart">❤</option>
-                <option value="leaf">🍃</option>
-                <option value="moon">🌙</option>
+                <option value="butterfly">🦋</option>
+                <option value="unicorn">🦄</option>
+                <option value="fairy">🧚🏼‍♀️</option>
+                <option value="genie-female">🧞‍♀️</option>
+                <option value="genie-male">🧞‍♂️</option>
+                <option value="elf">🧝🏿‍♀️</option>
               </select>
               <label for="player-1-name">Name</label>
               <input
@@ -122,12 +239,12 @@
             <div class="player-card__identity-form" id="player-2-identity-form">
               <label for="player-2-avatar">Avatar</label>
               <select id="player-2-avatar" name="player-2-avatar">
-                <option value="dice">🎲</option>
-                <option value="pawn">♟</option>
-                <option value="star">⭐</option>
-                <option value="heart">❤</option>
-                <option value="leaf">🍃</option>
-                <option value="moon">🌙</option>
+                <option value="butterfly">🦋</option>
+                <option value="unicorn">🦄</option>
+                <option value="fairy">🧚🏼‍♀️</option>
+                <option value="genie-female">🧞‍♀️</option>
+                <option value="genie-male">🧞‍♂️</option>
+                <option value="elf">🧝🏿‍♀️</option>
               </select>
               <label for="player-2-name">Name</label>
               <input
@@ -142,7 +259,7 @@
               </button>
             </div>
             <div class="player-card__identity-view" id="player-2-identity-view" hidden>
-              <div class="player-card__avatar-circle" id="player-2-avatar-display"></div>
+              <div class="player-card__avatar-circle" id="player-2-avatar-display" aria-hidden="true"></div>
               <p class="player-card__name-readonly" id="player-2-name-display"></p>
             </div>
             <div class="player-card__score-block" id="player-2-score-block" hidden>
@@ -176,12 +293,12 @@
             <div class="player-card__identity-form" id="player-3-identity-form">
               <label for="player-3-avatar">Avatar</label>
               <select id="player-3-avatar" name="player-3-avatar">
-                <option value="dice">🎲</option>
-                <option value="pawn">♟</option>
-                <option value="star">⭐</option>
-                <option value="heart">❤</option>
-                <option value="leaf">🍃</option>
-                <option value="moon">🌙</option>
+                <option value="butterfly">🦋</option>
+                <option value="unicorn">🦄</option>
+                <option value="fairy">🧚🏼‍♀️</option>
+                <option value="genie-female">🧞‍♀️</option>
+                <option value="genie-male">🧞‍♂️</option>
+                <option value="elf">🧝🏿‍♀️</option>
               </select>
               <label for="player-3-name">Name</label>
               <input
@@ -196,7 +313,7 @@
               </button>
             </div>
             <div class="player-card__identity-view" id="player-3-identity-view" hidden>
-              <div class="player-card__avatar-circle" id="player-3-avatar-display"></div>
+              <div class="player-card__avatar-circle" id="player-3-avatar-display" aria-hidden="true"></div>
               <p class="player-card__name-readonly" id="player-3-name-display"></p>
             </div>
             <div class="player-card__score-block" id="player-3-score-block" hidden>
@@ -230,12 +347,12 @@
             <div class="player-card__identity-form" id="player-4-identity-form">
               <label for="player-4-avatar">Avatar</label>
               <select id="player-4-avatar" name="player-4-avatar">
-                <option value="dice">🎲</option>
-                <option value="pawn">♟</option>
-                <option value="star">⭐</option>
-                <option value="heart">❤</option>
-                <option value="leaf">🍃</option>
-                <option value="moon">🌙</option>
+                <option value="butterfly">🦋</option>
+                <option value="unicorn">🦄</option>
+                <option value="fairy">🧚🏼‍♀️</option>
+                <option value="genie-female">🧞‍♀️</option>
+                <option value="genie-male">🧞‍♂️</option>
+                <option value="elf">🧝🏿‍♀️</option>
               </select>
               <label for="player-4-name">Name</label>
               <input
@@ -250,7 +367,7 @@
               </button>
             </div>
             <div class="player-card__identity-view" id="player-4-identity-view" hidden>
-              <div class="player-card__avatar-circle" id="player-4-avatar-display"></div>
+              <div class="player-card__avatar-circle" id="player-4-avatar-display" aria-hidden="true"></div>
               <p class="player-card__name-readonly" id="player-4-name-display"></p>
             </div>
             <div class="player-card__score-block" id="player-4-score-block" hidden>
@@ -284,12 +401,12 @@
             <div class="player-card__identity-form" id="player-5-identity-form">
               <label for="player-5-avatar">Avatar</label>
               <select id="player-5-avatar" name="player-5-avatar">
-                <option value="dice">🎲</option>
-                <option value="pawn">♟</option>
-                <option value="star">⭐</option>
-                <option value="heart">❤</option>
-                <option value="leaf">🍃</option>
-                <option value="moon">🌙</option>
+                <option value="butterfly">🦋</option>
+                <option value="unicorn">🦄</option>
+                <option value="fairy">🧚🏼‍♀️</option>
+                <option value="genie-female">🧞‍♀️</option>
+                <option value="genie-male">🧞‍♂️</option>
+                <option value="elf">🧝🏿‍♀️</option>
               </select>
               <label for="player-5-name">Name</label>
               <input
@@ -304,7 +421,7 @@
               </button>
             </div>
             <div class="player-card__identity-view" id="player-5-identity-view" hidden>
-              <div class="player-card__avatar-circle" id="player-5-avatar-display"></div>
+              <div class="player-card__avatar-circle" id="player-5-avatar-display" aria-hidden="true"></div>
               <p class="player-card__name-readonly" id="player-5-name-display"></p>
             </div>
             <div class="player-card__score-block" id="player-5-score-block" hidden>
@@ -338,12 +455,12 @@
             <div class="player-card__identity-form" id="player-6-identity-form">
               <label for="player-6-avatar">Avatar</label>
               <select id="player-6-avatar" name="player-6-avatar">
-                <option value="dice">🎲</option>
-                <option value="pawn">♟</option>
-                <option value="star">⭐</option>
-                <option value="heart">❤</option>
-                <option value="leaf">🍃</option>
-                <option value="moon">🌙</option>
+                <option value="butterfly">🦋</option>
+                <option value="unicorn">🦄</option>
+                <option value="fairy">🧚🏼‍♀️</option>
+                <option value="genie-female">🧞‍♀️</option>
+                <option value="genie-male">🧞‍♂️</option>
+                <option value="elf">🧝🏿‍♀️</option>
               </select>
               <label for="player-6-name">Name</label>
               <input
@@ -358,7 +475,7 @@
               </button>
             </div>
             <div class="player-card__identity-view" id="player-6-identity-view" hidden>
-              <div class="player-card__avatar-circle" id="player-6-avatar-display"></div>
+              <div class="player-card__avatar-circle" id="player-6-avatar-display" aria-hidden="true"></div>
               <p class="player-card__name-readonly" id="player-6-name-display"></p>
             </div>
             <div class="player-card__score-block" id="player-6-score-block" hidden>
@@ -380,12 +497,6 @@
         <section class="submit-section card-section" aria-labelledby="submit-heading">
           <h2 id="submit-heading">Submit scores</h2>
           <button type="button" id="submit-scores" class="btn-primary" disabled>Submit</button>
-        </section>
-
-        <section class="card-section" aria-labelledby="rankings-heading" id="rankings-section">
-          <h2 id="rankings-heading">Rankings</h2>
-          <p id="rankings-description">After you submit, players are listed from highest to lowest score.</p>
-          <ol id="rankings-list" aria-describedby="rankings-description"></ol>
         </section>
       </section>
     </main>

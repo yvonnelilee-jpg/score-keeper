@@ -6,6 +6,126 @@
 const COZYBOARD_STORAGE_KEY = "cozyboard_session";
 const PLAYER_COUNT = 6;
 
+const AVATAR_VALUES = ["butterfly", "unicorn", "fairy", "genie-female", "genie-male", "elf"];
+const DEFAULT_AVATAR_VALUE = "butterfly";
+/** Maps old persisted avatar keys to the new set */
+const LEGACY_AVATAR_MAP = {
+  dice: "butterfly",
+  pawn: "unicorn",
+  star: "fairy",
+  heart: "genie-female",
+  leaf: "genie-male",
+  moon: "elf",
+};
+
+function normalizeAvatarValue(raw) {
+  const s = String(raw ?? "");
+  if (LEGACY_AVATAR_MAP[s]) return LEGACY_AVATAR_MAP[s];
+  if (AVATAR_VALUES.includes(s)) return s;
+  return DEFAULT_AVATAR_VALUE;
+}
+
+function shuffleInPlace(arr) {
+  const a = arr;
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function primeAllAvatarSelectLastKnown() {
+  for (let i = 0; i < PLAYER_COUNT; i++) {
+    const sel = document.getElementById(`player-${i + 1}-avatar`);
+    if (sel) sel.dataset.lastAvatar = normalizeAvatarValue(sel.value);
+  }
+}
+
+/** One distinct random avatar per active player (6 avatars, max 6 players). */
+function assignRandomUniqueAvatarsForActivePlayers() {
+  const pool = shuffleInPlace([...AVATAR_VALUES]);
+  for (let i = 0; i < activePlayerCount; i++) {
+    const sel = document.getElementById(`player-${i + 1}-avatar`);
+    if (sel) {
+      const v = pool[i];
+      sel.value = v;
+      sel.dataset.lastAvatar = v;
+    }
+  }
+}
+
+/** Fix duplicate avatars among active players (e.g. after loading old saves). */
+function dedupeActivePlayerAvatars() {
+  if (activePlayerCount < 2) {
+    primeAllAvatarSelectLastKnown();
+    return;
+  }
+  const assignments = [];
+  for (let i = 0; i < activePlayerCount; i++) {
+    const sel = document.getElementById(`player-${i + 1}-avatar`);
+    assignments.push(sel ? normalizeAvatarValue(sel.value) : DEFAULT_AVATAR_VALUE);
+  }
+  const seen = new Set();
+  const duplicateIndices = [];
+  for (let i = 0; i < activePlayerCount; i++) {
+    const v = assignments[i];
+    if (!seen.has(v)) {
+      seen.add(v);
+    } else {
+      duplicateIndices.push(i);
+    }
+  }
+  const available = shuffleInPlace(AVATAR_VALUES.filter((a) => !seen.has(a)));
+  for (const i of duplicateIndices) {
+    const next = available.shift();
+    if (!next) break;
+    const sel = document.getElementById(`player-${i + 1}-avatar`);
+    if (sel) {
+      sel.value = next;
+      seen.add(next);
+    }
+  }
+  primeAllAvatarSelectLastKnown();
+}
+
+function activeAvatarsAmongPlayersUnique() {
+  const seen = new Set();
+  for (let i = 0; i < activePlayerCount; i++) {
+    const sel = document.getElementById(`player-${i + 1}-avatar`);
+    const v = sel ? normalizeAvatarValue(sel.value) : DEFAULT_AVATAR_VALUE;
+    if (seen.has(v)) return false;
+    seen.add(v);
+  }
+  return true;
+}
+
+/** When picking another player's avatar, they receive your previous one (swap). */
+function handleAvatarSelectFocus(playerIndex) {
+  const sel = document.getElementById(`player-${playerIndex + 1}-avatar`);
+  if (sel) sel.dataset.lastAvatar = normalizeAvatarValue(sel.value);
+}
+
+function handleAvatarSelectChange(playerIndex) {
+  const sel = document.getElementById(`player-${playerIndex + 1}-avatar`);
+  if (!sel) return;
+  const newVal = normalizeAvatarValue(sel.value);
+  const oldVal = normalizeAvatarValue(sel.dataset.lastAvatar ?? newVal);
+  for (let j = 0; j < activePlayerCount; j++) {
+    if (j === playerIndex) continue;
+    const other = document.getElementById(`player-${j + 1}-avatar`);
+    if (!other) continue;
+    if (normalizeAvatarValue(other.value) === newVal) {
+      other.value = oldVal;
+      other.dataset.lastAvatar = oldVal;
+      syncIdentityDisplay(j);
+      break;
+    }
+  }
+  sel.dataset.lastAvatar = newVal;
+  syncIdentityDisplay(playerIndex);
+  savePersistedState();
+}
+
 const setupStep = document.getElementById("setup-step");
 const gameStep = document.getElementById("game-step");
 const sessionNameInput = document.getElementById("session-name");
@@ -16,6 +136,9 @@ const gameSessionHeading = document.getElementById("game-session-heading");
 const gamePlayersSummary = document.getElementById("game-players-summary");
 const submitScoresButton = document.getElementById("submit-scores");
 const rankingsList = document.getElementById("rankings-list");
+const rankingsSection = document.getElementById("rankings-section");
+const rankingsResetScoresButton = document.getElementById("rankings-reset-scores");
+const backToSetupButton = document.getElementById("back-to-setup");
 
 /** @type {number} */
 let activePlayerCount = 2;
@@ -31,7 +154,7 @@ function defaultPersistedState() {
     gameStarted: false,
     scores: Array(PLAYER_COUNT).fill(0),
     names: Array(PLAYER_COUNT).fill(""),
-    avatars: Array(PLAYER_COUNT).fill("dice"),
+    avatars: Array(PLAYER_COUNT).fill(DEFAULT_AVATAR_VALUE),
     identitySaved: Array(PLAYER_COUNT).fill(false),
   };
 }
@@ -53,7 +176,9 @@ function loadPersistedState() {
       for (let i = 0; i < PLAYER_COUNT; i++) names[i] = String(parsed.names[i] ?? "");
     }
     if (Array.isArray(parsed.avatars)) {
-      for (let i = 0; i < PLAYER_COUNT; i++) avatars[i] = String(parsed.avatars[i] ?? "dice");
+      for (let i = 0; i < PLAYER_COUNT; i++) {
+        avatars[i] = normalizeAvatarValue(parsed.avatars[i]);
+      }
     }
     if (Array.isArray(parsed.identitySaved)) {
       for (let i = 0; i < PLAYER_COUNT; i++) idSaved[i] = Boolean(parsed.identitySaved[i]);
@@ -83,7 +208,7 @@ function savePersistedState() {
     const nameInput = document.getElementById(`player-${i + 1}-name`);
     const avatarSelect = document.getElementById(`player-${i + 1}-avatar`);
     names.push(nameInput ? nameInput.value.trim() : "");
-    avatars.push(avatarSelect ? avatarSelect.value : "dice");
+    avatars.push(avatarSelect ? normalizeAvatarValue(avatarSelect.value) : DEFAULT_AVATAR_VALUE);
   }
   const payload = {
     sessionName: sessionNameInput ? sessionNameInput.value.trim() : "",
@@ -133,26 +258,46 @@ function syncIdentityDisplay(playerIndex) {
   nameDisplay.textContent = displayNameForIndex(playerIndex);
 }
 
+function updateScoreButtonLabels(playerIndex) {
+  const n = playerIndex + 1;
+  const inc = document.getElementById(`player-${n}-increment`);
+  const dec = document.getElementById(`player-${n}-decrement`);
+  const label = displayNameForIndex(playerIndex);
+  if (inc) inc.setAttribute("aria-label", `Add 1 point for ${label}`);
+  if (dec) dec.setAttribute("aria-label", `Subtract 1 point from ${label}`);
+}
+
 function setCardIdentityMode(playerIndex, editing) {
-  const { form, view, scoreBlock, editBtn } = getCardElements(playerIndex);
-  if (!form || !view || !scoreBlock || !editBtn) return;
+  const { card, form, view, scoreBlock, editBtn } = getCardElements(playerIndex);
+  if (!card || !form || !view || !scoreBlock || !editBtn) return;
+  const n = playerIndex + 1;
   if (editing) {
     form.hidden = false;
+    form.removeAttribute("aria-hidden");
     view.hidden = true;
     scoreBlock.hidden = true;
     editBtn.hidden = true;
+    card.setAttribute("aria-labelledby", `player-${n}-title`);
   } else {
     form.hidden = true;
+    form.setAttribute("aria-hidden", "true");
     view.hidden = false;
     scoreBlock.hidden = false;
     editBtn.hidden = false;
     syncIdentityDisplay(playerIndex);
+    card.setAttribute("aria-labelledby", `player-${n}-name-display`);
+    updateScoreButtonLabels(playerIndex);
+    updatePlayerScoreDisplay(playerIndex);
   }
 }
 
 function updatePlayerScoreDisplay(playerIndex) {
   const el = document.getElementById(`player-${playerIndex + 1}-score`);
-  if (el) el.textContent = String(playerScores[playerIndex]);
+  if (!el) return;
+  const v = String(playerScores[playerIndex]);
+  el.textContent = v;
+  const name = displayNameForIndex(playerIndex);
+  el.setAttribute("aria-label", `Score for ${name}, ${v}`);
 }
 
 function updateVisibleCards() {
@@ -214,17 +359,72 @@ function enterGameFromSetup() {
   identitySaved = Array(PLAYER_COUNT).fill(false);
   for (let i = 0; i < activePlayerCount; i++) {
     const nameInput = document.getElementById(`player-${i + 1}-name`);
-    const avatarSelect = document.getElementById(`player-${i + 1}-avatar`);
     if (nameInput) nameInput.value = "";
-    if (avatarSelect) avatarSelect.value = "dice";
   }
+  assignRandomUniqueAvatarsForActivePlayers();
   rankingsList.innerHTML = "";
+  hideRankingsSection();
   if (setupStep) setupStep.hidden = true;
   if (gameStep) gameStep.hidden = false;
   updateGameHeadings();
   updateVisibleCards();
   savePersistedState();
   updateSubmitButtonState();
+}
+
+function hideRankingsSection() {
+  if (!rankingsSection) return;
+  rankingsSection.hidden = true;
+  rankingsSection.setAttribute("aria-hidden", "true");
+}
+
+function showRankingsSection() {
+  if (!rankingsSection) return;
+  rankingsSection.hidden = false;
+  rankingsSection.setAttribute("aria-hidden", "false");
+  requestAnimationFrame(() => {
+    const instant = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    rankingsSection.scrollIntoView({ behavior: instant ? "auto" : "smooth", block: "start" });
+  });
+}
+
+function focusFirstActivePlayerIncrement() {
+  for (let i = 0; i < activePlayerCount; i++) {
+    if (!identitySaved[i]) continue;
+    const inc = document.getElementById(`player-${i + 1}-increment`);
+    if (inc) {
+      inc.focus();
+      return;
+    }
+  }
+}
+
+function resetAllScoresFromRankings() {
+  for (let i = 0; i < PLAYER_COUNT; i++) {
+    playerScores[i] = 0;
+  }
+  if (rankingsList) rankingsList.innerHTML = "";
+  hideRankingsSection();
+  for (let i = 0; i < activePlayerCount; i++) {
+    updatePlayerScoreDisplay(i);
+  }
+  savePersistedState();
+  updateSubmitButtonState();
+  focusFirstActivePlayerIncrement();
+}
+
+function returnToSetup() {
+  if (setupStep) setupStep.hidden = false;
+  if (gameStep) gameStep.hidden = true;
+  showSetupError("");
+  if (playerCountInput) playerCountInput.value = String(activePlayerCount);
+  if (rankingsList) rankingsList.innerHTML = "";
+  hideRankingsSection();
+  savePersistedState();
+  updateSubmitButtonState();
+  if (sessionNameInput) {
+    sessionNameInput.focus();
+  }
 }
 
 function allActiveIdentitiesSaved() {
@@ -256,9 +456,14 @@ function savePlayerIdentity(playerIndex) {
     nameInput.reportValidity();
     return;
   }
+  if (!activeAvatarsAmongPlayersUnique()) {
+    dedupeActivePlayerAvatars();
+  }
   nameInput.setCustomValidity("");
   identitySaved[playerIndex] = true;
   setCardIdentityMode(playerIndex, false);
+  const inc = document.getElementById(`player-${playerIndex + 1}-increment`);
+  if (inc) inc.focus();
   savePersistedState();
   updateSubmitButtonState();
 }
@@ -306,11 +511,17 @@ function submitRankings() {
   }
   entries.sort((a, b) => b.score - a.score);
   rankingsList.innerHTML = "";
-  for (const entry of entries) {
+  entries.forEach((entry, i) => {
     const li = document.createElement("li");
+    li.className = "rankings-list__item";
+    if (i === 0) {
+      li.classList.add("rankings-list__item--winner");
+      li.setAttribute("aria-label", `Winner: ${entry.label} — ${entry.score}`);
+    }
     li.textContent = `${entry.label} — ${entry.score}`;
     rankingsList.appendChild(li);
-  }
+  });
+  showRankingsSection();
 }
 
 function applyLoadedState(state) {
@@ -323,18 +534,23 @@ function applyLoadedState(state) {
     const nameInput = document.getElementById(`player-${i + 1}-name`);
     const avatarSelect = document.getElementById(`player-${i + 1}-avatar`);
     if (nameInput) nameInput.value = state.names[i] ?? "";
-    if (avatarSelect) avatarSelect.value = state.avatars[i] ?? "dice";
+    if (avatarSelect) avatarSelect.value = normalizeAvatarValue(state.avatars[i]);
     updatePlayerScoreDisplay(i);
   }
+
+  dedupeActivePlayerAvatars();
 
   if (state.gameStarted) {
     if (setupStep) setupStep.hidden = true;
     if (gameStep) gameStep.hidden = false;
+    hideRankingsSection();
     updateGameHeadings();
     updateVisibleCards();
   } else {
     if (setupStep) setupStep.hidden = false;
     if (gameStep) gameStep.hidden = true;
+    if (rankingsList) rankingsList.innerHTML = "";
+    hideRankingsSection();
   }
   updateSubmitButtonState();
 }
@@ -343,6 +559,14 @@ const persisted = loadPersistedState();
 applyLoadedState(persisted);
 
 setupNextButton.addEventListener("click", enterGameFromSetup);
+
+if (backToSetupButton) {
+  backToSetupButton.addEventListener("click", returnToSetup);
+}
+
+if (rankingsResetScoresButton) {
+  rankingsResetScoresButton.addEventListener("click", resetAllScoresFromRankings);
+}
 
 if (sessionNameInput) {
   sessionNameInput.addEventListener("input", () => {
@@ -380,10 +604,246 @@ for (let i = 0; i < PLAYER_COUNT; i++) {
   }
   const avatarSelect = document.getElementById(`player-${n}-avatar`);
   if (avatarSelect) {
-    avatarSelect.addEventListener("change", () => {
-      savePersistedState();
-    });
+    avatarSelect.addEventListener("focus", () => handleAvatarSelectFocus(i));
+    avatarSelect.addEventListener("change", () => handleAvatarSelectChange(i));
   }
 }
 
 submitScoresButton.addEventListener("click", submitRankings);
+
+/* ——— Display & audio (glass strength + background music) ——— */
+
+const COZYBOARD_UI_KEY = "cozyboard_ui";
+
+/** Local DMCA-free chill lofi mix (bundled asset) */
+const BACKGROUND_MUSIC = {
+  title: "currently playing 🎧",
+  url: "assets/chill-lofi-dmca-free.mp3",
+};
+
+const GLASS_VAR_NAMES = [
+  "--glass-a0",
+  "--glass-a1",
+  "--glass-a2",
+  "--glass-p0",
+  "--glass-p1",
+  "--glass-p2",
+  "--glass-shine-w",
+  "--glass-shine-m",
+  "--glass-shine-warm",
+  "--glass-blur",
+];
+
+function getUiSettings() {
+  try {
+    const raw = localStorage.getItem(COZYBOARD_UI_KEY);
+    if (!raw) return { cardBgVisibility: 80, musicVolume: 0.35 };
+    const p = JSON.parse(raw);
+    return {
+      cardBgVisibility: typeof p.cardBgVisibility === "number" ? p.cardBgVisibility : 80,
+      musicVolume: typeof p.musicVolume === "number" ? p.musicVolume : 0.35,
+    };
+  } catch {
+    return { cardBgVisibility: 80, musicVolume: 0.35 };
+  }
+}
+
+function saveUiSettings(partial) {
+  const cur = getUiSettings();
+  const next = { ...cur, ...partial };
+  localStorage.setItem(COZYBOARD_UI_KEY, JSON.stringify(next));
+}
+
+function removeGlassVarsFromRoot() {
+  const s = document.documentElement.style;
+  for (const name of GLASS_VAR_NAMES) s.removeProperty(name);
+}
+
+function prefersReducedTransparency() {
+  return window.matchMedia("(prefers-reduced-transparency: reduce)").matches;
+}
+
+/**
+ * @param {number} percent 0 = milkiest cards, 100 = most background visible through glass
+ */
+function applyCardBgVisibility(percent) {
+  if (prefersReducedTransparency()) {
+    removeGlassVarsFromRoot();
+    return;
+  }
+  const t = Math.max(0, Math.min(100, percent)) / 100;
+  const milk = 1 - t;
+  const r = document.documentElement.style;
+  r.setProperty("--glass-a0", String(0.52 * milk + 0.07));
+  r.setProperty("--glass-a1", String(0.38 * milk + 0.05));
+  r.setProperty("--glass-a2", String(0.3 * milk + 0.04));
+  r.setProperty("--glass-p0", String(0.48 * milk + 0.06));
+  r.setProperty("--glass-p1", String(0.35 * milk + 0.05));
+  r.setProperty("--glass-p2", String(0.28 * milk + 0.04));
+  r.setProperty("--glass-shine-w", String(0.42 * milk + 0.06));
+  r.setProperty("--glass-shine-m", String(0.07 * milk + 0.02));
+  r.setProperty("--glass-shine-warm", String(0.14 * milk + 0.03));
+  const blur = Math.round(6 + milk * 16);
+  r.setProperty("--glass-blur", `${blur}px`);
+}
+
+const musicPlayerToggle = document.getElementById("music-player-toggle");
+const musicPlayerPanel = document.getElementById("music-player-panel");
+const musicPlayerBackdrop = document.getElementById("music-player-backdrop");
+const musicPlayerClose = document.getElementById("music-player-close");
+const cardBgVisibilityInput = document.getElementById("card-bg-visibility");
+const cardBgVisibilityValue = document.getElementById("card-bg-visibility-value");
+const bgMusic = document.getElementById("bg-music");
+const musicPlayPause = document.getElementById("music-play-pause");
+const musicVolume = document.getElementById("music-volume");
+const musicTrackNameEl = document.getElementById("music-track-name");
+const recordFabVinyl = document.getElementById("record-player-fab-vinyl");
+const musicVinylVisual = document.getElementById("music-vinyl-visual");
+
+let musicPanelLastFocus = null;
+
+function isMusicPanelOpen() {
+  return musicPlayerPanel && musicPlayerPanel.classList.contains("is-open");
+}
+
+function setVinylSpinning(playing) {
+  const on = Boolean(playing);
+  [recordFabVinyl, musicVinylVisual].forEach((el) => {
+    if (el) el.classList.toggle("is-spinning", on);
+  });
+}
+
+function openMusicPanel() {
+  if (!musicPlayerPanel || !musicPlayerBackdrop || !musicPlayerToggle) return;
+  musicPanelLastFocus = document.activeElement;
+  document.body.classList.add("control-panel-open");
+  musicPlayerPanel.classList.add("is-open");
+  musicPlayerBackdrop.classList.add("is-visible");
+  musicPlayerPanel.setAttribute("aria-hidden", "false");
+  musicPlayerBackdrop.setAttribute("aria-hidden", "false");
+  musicPlayerToggle.setAttribute("aria-expanded", "true");
+  if (musicPlayPause) musicPlayPause.focus();
+}
+
+function closeMusicPanel() {
+  if (!musicPlayerPanel || !musicPlayerBackdrop || !musicPlayerToggle) return;
+  document.body.classList.remove("control-panel-open");
+  musicPlayerPanel.classList.remove("is-open");
+  musicPlayerBackdrop.classList.remove("is-visible");
+  musicPlayerPanel.setAttribute("aria-hidden", "true");
+  musicPlayerBackdrop.setAttribute("aria-hidden", "true");
+  musicPlayerToggle.setAttribute("aria-expanded", "false");
+  if (musicPanelLastFocus && typeof musicPanelLastFocus.focus === "function") {
+    musicPanelLastFocus.focus();
+  } else {
+    musicPlayerToggle.focus();
+  }
+}
+
+function syncMusicPlayLabel() {
+  if (!bgMusic || !musicPlayPause) return;
+  musicPlayPause.textContent = bgMusic.paused ? "Play" : "Pause";
+}
+
+function updateTrackNameDisplay() {
+  if (musicTrackNameEl) {
+    musicTrackNameEl.textContent = BACKGROUND_MUSIC.title;
+  }
+}
+
+function initMusicPlayer() {
+  const ui = getUiSettings();
+
+  if (cardBgVisibilityInput) {
+    cardBgVisibilityInput.value = String(ui.cardBgVisibility);
+    if (cardBgVisibilityValue) cardBgVisibilityValue.textContent = String(ui.cardBgVisibility);
+  }
+
+  if (prefersReducedTransparency()) {
+    removeGlassVarsFromRoot();
+  } else {
+    applyCardBgVisibility(ui.cardBgVisibility);
+  }
+
+  if (bgMusic) {
+    bgMusic.src = BACKGROUND_MUSIC.url;
+    bgMusic.loop = true;
+    bgMusic.volume = ui.musicVolume;
+    bgMusic.load();
+  }
+  if (musicVolume) musicVolume.value = String(ui.musicVolume);
+
+  updateTrackNameDisplay();
+  syncMusicPlayLabel();
+  setVinylSpinning(bgMusic && !bgMusic.paused);
+
+  if (bgMusic) {
+    bgMusic.addEventListener("play", () => {
+      syncMusicPlayLabel();
+      setVinylSpinning(true);
+    });
+    bgMusic.addEventListener("pause", () => {
+      syncMusicPlayLabel();
+      setVinylSpinning(false);
+    });
+    bgMusic.play().catch(() => {});
+  }
+
+  if (cardBgVisibilityInput) {
+    cardBgVisibilityInput.addEventListener("input", () => {
+      const v = Number.parseInt(cardBgVisibilityInput.value, 10);
+      const n = Number.isFinite(v) ? v : 80;
+      if (cardBgVisibilityValue) cardBgVisibilityValue.textContent = String(n);
+      applyCardBgVisibility(n);
+      saveUiSettings({ cardBgVisibility: n });
+    });
+  }
+
+  if (musicVolume) {
+    musicVolume.addEventListener("input", () => {
+      const v = Number.parseFloat(musicVolume.value);
+      if (bgMusic) bgMusic.volume = v;
+      saveUiSettings({ musicVolume: v });
+    });
+  }
+
+  if (musicPlayPause && bgMusic) {
+    musicPlayPause.addEventListener("click", () => {
+      if (bgMusic.paused) {
+        bgMusic.play().catch(() => {});
+      } else {
+        bgMusic.pause();
+      }
+      syncMusicPlayLabel();
+    });
+  }
+
+  if (musicPlayerToggle) {
+    musicPlayerToggle.addEventListener("click", () => {
+      if (isMusicPanelOpen()) closeMusicPanel();
+      else openMusicPanel();
+    });
+  }
+
+  if (musicPlayerClose) {
+    musicPlayerClose.addEventListener("click", () => closeMusicPanel());
+  }
+
+  if (musicPlayerBackdrop) {
+    musicPlayerBackdrop.addEventListener("click", () => closeMusicPanel());
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isMusicPanelOpen()) {
+      e.preventDefault();
+      closeMusicPanel();
+    }
+  });
+
+  window.matchMedia("(prefers-reduced-transparency: reduce)").addEventListener("change", (mq) => {
+    if (mq.matches) removeGlassVarsFromRoot();
+    else applyCardBgVisibility(Number.parseInt(cardBgVisibilityInput?.value ?? "80", 10) || 80);
+  });
+}
+
+initMusicPlayer();
